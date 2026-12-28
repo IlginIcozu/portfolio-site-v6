@@ -17,7 +17,6 @@
   <link rel="stylesheet" href="styles.css" />
   <script>document.documentElement.classList.add("js");</script>
   <script type="speculationrules">{"prerender":[{"where":{"and":[{"href_matches":"/*"},{"not":{"selector_matches":"[target=_blank]"}}]},"eagerness":"moderate"}]}</script>
-  <link rel="preconnect" href="https://i.ytimg.com" />
 </head>
 
 <body>
@@ -41,19 +40,16 @@
       <a class="row" href="sound.html">
         <span class="row-no mono">01</span>
         <span class="row-name">Sound Design &amp; Music</span>
-        <span class="row-meta mono">10 works</span>
         <span class="row-go" aria-hidden="true">→</span>
       </a>
       <a class="row" href="immersive-experience.html">
         <span class="row-no mono">02</span>
         <span class="row-name">Visual Content Creation</span>
-        <span class="row-meta mono">02 works</span>
         <span class="row-go" aria-hidden="true">→</span>
       </a>
       <a class="row" href="creative-coding.html">
         <span class="row-no mono">03</span>
         <span class="row-name">Creative Coding</span>
-        <span class="row-meta mono">04 works</span>
         <span class="row-go" aria-hidden="true">→</span>
       </a>
       <a class="row" href="mops.html">
@@ -65,7 +61,6 @@
       <a class="row" href="released-music.html" aria-current="page">
         <span class="row-no mono">05</span>
         <span class="row-name">Released Music</span>
-        <span class="row-meta mono">06 releases</span>
         <span class="row-go" aria-hidden="true">→</span>
       </a>
       <a class="row" href="about-contact.html">
@@ -83,51 +78,36 @@
     </div>
   </div>
 
-  <main id="main">
-      <section class="hero grid">
-        <p class="hero-no mono rise"><b>05</b> / 06 — Discography</p>
-        <h1 class="display rise" style="--i:1">Released Music &amp; Experiments</h1>
-        <p class="lede hero-lede rise" style="--i:2">Selected releases</p>
-      </section>
+  <main id="main" class="collection music">
+    <header class="collection-hero pad">
+      <p class="hero-no mono rise"><b>05</b> / 06 — Discography</p>
+      <h1 class="display rise" style="--i:1">Released Music<br>&amp; Experiments</h1>
+      <canvas class="collection-art" data-art="music" aria-hidden="true"></canvas>
+    </header>
 
-    <section class="sec" id="youtube" style="padding-top: clamp(1rem, 3vw, 2.5rem)">
-      <div class="sec-head grid">
-        <h2 class="h2"><a href="https://www.youtube.com/@ethnotronicaAVLab" target="_blank"
-            rel="noopener noreferrer">YouTube Channel ↗</a></h2>
-        <p class="mono">Experiments &amp; live sessions</p>
-      </div>
-      <!-- every player is a still + play button until it is clicked -->
-      <div class="grid">
-        <div class="yt-feature"><div class="yt" data-yt="gxp5dZxMv_4" data-title="YouTube Channel" data-yt-hd></div></div>
-
-        <p class="sub-label mono">Selected videos</p>
-        <div class="yt-grid">
-          <div class="yt" data-yt="sm1fOxm99CE" data-title="YouTube video"></div>
-          <div class="yt" data-yt="GrFETcTD8N0" data-title="YouTube video"></div>
-          <div class="yt" data-yt="WyBtYFmiLU4" data-title="YouTube video"></div>
-          <div class="yt" data-yt="DJ9qV3kY3rQ" data-title="YouTube video"></div>
+    <section aria-label="Music collection">
+      <div class="collection-bar pad">
+        <div class="collection-tabs" role="tablist" aria-label="Browse music">
+          <button type="button" role="tab" id="releases-tab" data-list="releases" aria-controls="release-music" aria-selected="true">Releases</button>
+          <button type="button" role="tab" id="sessions-tab" data-list="sessions" aria-controls="youtube" aria-selected="false">Live sessions</button>
+          <button type="button" role="tab" id="shorts-tab" data-list="shorts" aria-controls="shorts" aria-selected="false">Shorts</button>
         </div>
-
-        <p class="sub-label mono">Shorts</p>
-        <div class="yt-shorts">
-          <div class="yt yt--short" data-yt="1y9r8ErCUAo" data-title="YouTube short"></div>
-          <div class="yt yt--short" data-yt="nMfZzM-jT2g" data-title="YouTube short"></div>
-          <div class="yt yt--short" data-yt="BBMNED5OIhA" data-title="YouTube short"></div>
-          <div class="yt yt--short" data-yt="HUulvVOMdqM" data-title="YouTube short"></div>
-          <div class="yt yt--short" data-yt="Uz2-n8BraVE" data-title="YouTube short"></div>
-          <div class="yt yt--short" data-yt="buLflur_1No" data-title="YouTube short"></div>
-        </div>
+        <a class="collection-link mono" href="https://ilginicozu.bandcamp.com" target="_blank" rel="noopener noreferrer">Bandcamp ↗</a>
+        <a class="collection-link mono" href="https://www.youtube.com/@ethnotronicaAVLab" target="_blank" rel="noopener noreferrer">YouTube ↗</a>
       </div>
+      <div class="sleeves" role="tabpanel" id="release-music" aria-labelledby="releases-tab"></div>
+      <div class="sleeves" role="tabpanel" id="youtube" aria-labelledby="sessions-tab" hidden></div>
+      <div class="sleeves" role="tabpanel" id="shorts" aria-labelledby="shorts-tab" hidden></div>
     </section>
-
-    <section class="sec" id="release-music">
-      <div class="sec-head grid">
-        <h2 class="h2">Released Music</h2>
-        <p class="mono">06 releases</p>
+    <section class="collection-player work-detail" id="work-viewer" hidden tabindex="-1" aria-label="Music player">
+      <div class="player-bar mono">
+        <span data-position aria-live="polite"></span>
+        <a class="collection-link" target="_blank" rel="noopener noreferrer"></a>
+        <button type="button" data-prev>← Prev</button>
+        <button type="button" data-next>Next →</button>
+        <button type="button" data-dismiss>Close −</button>
       </div>
-      <div class="releases" id="release-music-list">
-        <noscript><p class="grid" style="padding-block:2rem">This portfolio builds its lists with JavaScript — please enable it to view the works.</p></noscript>
-      </div>
+      <div class="player-stage"></div>
     </section>
   </main>
 
@@ -154,6 +134,7 @@
   <script src="js/media.js" defer></script>
   <script src="js/data.js" defer></script>
   <script src="js/app.js" defer></script>
+  <script src="js/drawings.js" defer></script>
 </body>
 
 </html>

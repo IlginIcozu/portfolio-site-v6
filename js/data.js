@@ -12,8 +12,13 @@
    ───────────────────────────────────────────────────────────────────────── */
 
 window.SITE_DATA = {
-  // Visual page — Videos section. Full-bleed sliding gallery, shuffled on
-  // every load, auto-advancing on a timer (see initVisVideoGallery in app.js).
+  // Visual — the two former background films, now playable on demand.
+  visualReel: [
+    { id: "1206998214", title: "osc3.0_1" },
+    { id: "1210005304", title: "recmar" }
+  ],
+
+  // Motion follows this order. The Stills tab shuffles a copy on each visit.
   visualVideos: [
     "assets/visual/web/DirectionalFinal.mp4",
     "assets/visual/web/KaliFinal.mp4",
@@ -28,39 +33,33 @@ window.SITE_DATA = {
     "assets/visual/web/sea.mp4"
   ],
 
-  // Visual page — Still Images section. A single frame flickers through these
-  // in random order at a fast interval (see initVisStillImages in app.js).
   visualStills: [
-    "assets/visual/stillImages/web/still-1.jpg",
-    "assets/visual/stillImages/web/still-2.jpg",
-    "assets/visual/stillImages/web/still-3.jpg",
-    "assets/visual/stillImages/web/still-4.jpg",
-    "assets/visual/stillImages/web/still-5.jpg",
-    "assets/visual/stillImages/web/still-6.jpg",
-    "assets/visual/stillImages/web/still-7.jpg",
-    "assets/visual/stillImages/web/still-8.jpg",
-    "assets/visual/stillImages/web/still-9.jpg",
-    "assets/visual/stillImages/web/still-10.jpg",
-    "assets/visual/stillImages/web/still-11.jpg",
-
-    "assets/visual/stillImages/web/still-13.jpg",
-    "assets/visual/stillImages/web/still-14.jpg",
-
-
-    "assets/visual/stillImages/web/still-17.jpg",
-    "assets/visual/stillImages/web/still-18.jpg",
-
-    "assets/visual/stillImages/web/still-20.jpg",
-    "assets/visual/stillImages/web/still-21.jpg",
-    "assets/visual/stillImages/web/still-22.jpg",
-    "assets/visual/stillImages/web/still-23.jpg",
-    "assets/visual/stillImages/web/still-24.jpg",
-    "assets/visual/stillImages/web/still-25.jpg",
-    "assets/visual/stillImages/web/still-26.jpg",
-    "assets/visual/stillImages/web/still-27.jpg",
-    "assets/visual/stillImages/web/still-28.jpg",
-    "assets/visual/stillImages/web/still-29.jpg",
-    "assets/visual/stillImages/web/still-30.jpg"
+    { src: "assets/visual/stillImages/web/still-1.jpg", alt: "Mirrored black and white stripes break into fine vertical spikes." },
+    { src: "assets/visual/stillImages/web/still-2.jpg", alt: "Fine gray lines curve upward beside a rectangular grid." },
+    { src: "assets/visual/stillImages/web/still-3.jpg", alt: "Peach, turquoise and red bands bend over a ragged dark edge." },
+    { src: "assets/visual/stillImages/web/still-4.jpg", alt: "Horizontal layers of coral and blue part around a pale opening." },
+    { src: "assets/visual/stillImages/web/still-5.jpg", alt: "Amber and blue layers flow around a white opening." },
+    { src: "assets/visual/stillImages/web/still-6.jpg", alt: "A grayscale relief resembling a face dissolves into faint rainbow colors." },
+    { src: "assets/visual/stillImages/web/still-7.jpg", alt: "A thin shell of pink and blue light traces a sphere against black." },
+    { src: "assets/visual/stillImages/web/still-8.jpg", alt: "Curves of coral and blue light divide a translucent sphere." },
+    { src: "assets/visual/stillImages/web/still-9.jpg", alt: "A glowing red and blue ring tilts against a black background." },
+    { src: "assets/visual/stillImages/web/still-10.jpg", alt: "A close view of a curved rim glowing orange and teal." },
+    { src: "assets/visual/stillImages/web/still-11.jpg", alt: "Red and teal trails sweep across the surface of a dark sphere." },
+    { src: "assets/visual/stillImages/web/still-13.jpg", alt: "Rough gray ridges cross the frame diagonally." },
+    { src: "assets/visual/stillImages/web/still-14.jpg", alt: "Black branches spread across a silver surface." },
+    { src: "assets/visual/stillImages/web/still-17.jpg", alt: "A crumpled teal surface folds around a bright center." },
+    { src: "assets/visual/stillImages/web/still-18.jpg", alt: "Deep creases cut through a charcoal gray surface." },
+    { src: "assets/visual/stillImages/web/still-20.jpg", alt: "Torn black and white shapes form a marbled pattern." },
+    { src: "assets/visual/stillImages/web/still-21.jpg", alt: "Fine white lines form a waveform along a dark axis." },
+    { src: "assets/visual/stillImages/web/still-22.jpg", alt: "Angular outlines overlap like stacked diagrams." },
+    { src: "assets/visual/stillImages/web/still-23.jpg", alt: "Bright stepped peaks leave trails of light against black." },
+    { src: "assets/visual/stillImages/web/still-24.jpg", alt: "A thin wireframe rises in peaks beneath an architectural diagram." },
+    { src: "assets/visual/stillImages/web/still-25.jpg", alt: "Vertical streaks of light frame a bright tiled wall." },
+    { src: "assets/visual/stillImages/web/still-26.jpg", alt: "Parallel ridges pinch inward around two dark centers." },
+    { src: "assets/visual/stillImages/web/still-27.jpg", alt: "A checkered grid cascades in folds." },
+    { src: "assets/visual/stillImages/web/still-28.jpg", alt: "A grainy horizon emerges from darkness." },
+    { src: "assets/visual/stillImages/web/still-29.jpg", alt: "Pale towers rise above a dark horizon." },
+    { src: "assets/visual/stillImages/web/still-30.jpg", alt: "Tall vertical streaks mirror each other across the frame." }
   ],
 
   immersiveSound: [
@@ -367,7 +366,7 @@ window.SITE_DATA = {
     }
   ],
 
-  creativeCoding: [
+  codeExhibitions: [
     {
       title: "Dissonant Oscillations",
       year: "2025",
@@ -401,6 +400,8 @@ window.SITE_DATA = {
     },
     {
       title: "Udnē, Art Basel Miami Beach 2022",
+      label: "Udnē",
+      cover: "assets/udne/artbaselgallery5.jpg",
       year: "2022",
       context: "Art Basel Miami Beach",
       kicker: "Creative coding",
@@ -436,7 +437,10 @@ window.SITE_DATA = {
   <p>Artist: dist.cs (Ilgın İçözü & Bilge Günay İçözü)</p>
   <p class="inline-source">Source: <a href="https://tezos.com/events/art-basel-miami-beach/" target="_blank" rel="noopener noreferrer">tezos.com/events/art-basel-miami-beach</a><br>Project: <a href="https://www.fxhash.xyz/project/udne" target="_blank" rel="noopener noreferrer">fxhash.xyz/project/udne</a></p>
 `
-    },
+    }
+  ],
+
+  codeLive: [
     {
       title: "DeformedDiff",
       year: "",
@@ -467,128 +471,140 @@ window.SITE_DATA = {
 `
     },
     {
-      title: "",
+      title: "Palsa",
+      context: "p5.js",
+      year: "2022",
+      kicker: "Creative coding",
       media: {
         type: "iframe-src",
-        // Self-hosted copy of the IPFS directory of the same CID (see above).
         src: "assets/ipfs/QmatX7h1qh8t7VXvkRtc2FouMR8HsnhtpdYqwY32pDhvdn/index.html",
-        title: "GenerativeProject",
+        title: "Palsa",
         interactive: true
       },
       bodyHtml: `
-    <h4><strong>Click to generate a new iteration</strong></h4>
-  `
+  <h4>Interactivity</h4>
+  <p>Click inside the work to generate a new iteration.</p>
+  <h4>Credits</h4>
+  <p>Artist: dist.cs (Ilgın İçözü & Bilge Günay İçözü)</p>
+  <p class="inline-source"><a href="https://objkt.com/tokens/versum_items/2574" target="_blank" rel="noopener noreferrer">Palsa on objkt ↗</a></p>
+`
     }
   ],
 
-  creativeCodingExtraGallery: [
-    {
-      title: "",
-      media: {
-        type: "gallery",
-        mediaClass: "media-bleed",
-        imageFit: "contain",
-        backgroundColor: "#0d0d0f",
-        slides: [
-          { src: "assets/placeholders/a (1).jpg", alt: "Gallery image 1" },
-          { src: "assets/placeholders/a (2).jpg", alt: "Gallery image 2" },
-          { src: "assets/placeholders/a (3).jpg", alt: "Gallery image 3" },
-          { src: "assets/placeholders/a (4).jpg", alt: "Gallery image 4" },
-          { src: "assets/placeholders/a (5).jpg", alt: "Gallery image 5" },
-          { src: "assets/placeholders/a (6).jpg", alt: "Gallery image 6" },
-          { src: "assets/placeholders/a (7).jpg", alt: "Gallery image 7" },
-          { src: "assets/placeholders/a (8).jpg", alt: "Gallery image 8" },
-          { src: "assets/placeholders/a (9).jpg", alt: "Gallery image 9" },
-          { src: "assets/placeholders/a (10).jpg", alt: "Gallery image 10" },
-          { src: "assets/placeholders/a (11).jpg", alt: "Gallery image 11" },
-          { src: "assets/placeholders/a (12).jpg", alt: "Gallery image 12" },
-          { src: "assets/placeholders/a (13).jpg", alt: "Gallery image 13" },
-          { src: "assets/placeholders/a (14).jpg", alt: "Gallery image 14" },
-          { src: "assets/placeholders/a (15).jpg", alt: "Gallery image 15" },
-          { src: "assets/placeholders/a (16).jpg", alt: "Gallery image 16" },
-          { src: "assets/placeholders/a (17).jpg", alt: "Gallery image 17" },
-          { src: "assets/placeholders/a (18).jpg", alt: "Gallery image 18" },
-          { src: "assets/placeholders/a (19).jpg", alt: "Gallery image 19" },
-          { src: "assets/placeholders/a (20).jpg", alt: "Gallery image 20" },
-          { src: "assets/placeholders/a (21).jpg", alt: "Gallery image 21" },
-          { src: "assets/placeholders/a (22).jpg", alt: "Gallery image 22" },
-          { src: "assets/placeholders/a (23).jpg", alt: "Gallery image 23" },
-          { src: "assets/placeholders/a (24).jpg", alt: "Gallery image 24" },
-          { src: "assets/placeholders/a (25).jpg", alt: "Gallery image 25" },
-          { src: "assets/placeholders/a (26).jpg", alt: "Gallery image 26" },
-          { src: "assets/placeholders/a (27).jpg", alt: "Gallery image 27" },
-          { src: "assets/placeholders/a (28).jpg", alt: "Gallery image 28" },
-          { src: "assets/placeholders/a (29).jpg", alt: "Gallery image 29" },
-          { src: "assets/placeholders/a (30).jpg", alt: "Gallery image 30" },
-          { src: "assets/placeholders/a (31).jpg", alt: "Gallery image 31" },
-          { src: "assets/placeholders/a (32).jpg", alt: "Gallery image 32" },
-          { src: "assets/placeholders/a (33).jpg", alt: "Gallery image 33" },
-          { src: "assets/placeholders/a (34).jpg", alt: "Gallery image 34" },
-          { src: "assets/placeholders/a (35).jpg", alt: "Gallery image 35" },
-          { src: "assets/placeholders/a (36).jpg", alt: "Gallery image 36" },
-          { src: "assets/placeholders/a (37).jpg", alt: "Gallery image 37" },
-          { src: "assets/placeholders/a (38).jpg", alt: "Gallery image 38" }
-        ]
-      },
-      bodyHtml: ``
-    }
+  codeImages: [
+    { src: "assets/placeholders/a (1).jpg", alt: "Gallery image 1" },
+    { src: "assets/placeholders/a (2).jpg", alt: "Gallery image 2" },
+    { src: "assets/placeholders/a (3).jpg", alt: "Gallery image 3" },
+    { src: "assets/placeholders/a (4).jpg", alt: "Gallery image 4" },
+    { src: "assets/placeholders/a (5).jpg", alt: "Gallery image 5" },
+    { src: "assets/placeholders/a (6).jpg", alt: "Gallery image 6" },
+    { src: "assets/placeholders/a (7).jpg", alt: "Gallery image 7" },
+    { src: "assets/placeholders/a (8).jpg", alt: "Gallery image 8" },
+    { src: "assets/placeholders/a (9).jpg", alt: "Gallery image 9" },
+    { src: "assets/placeholders/a (10).jpg", alt: "Gallery image 10" },
+    { src: "assets/placeholders/a (11).jpg", alt: "Gallery image 11" },
+    { src: "assets/placeholders/a (12).jpg", alt: "Gallery image 12" },
+    { src: "assets/placeholders/a (13).jpg", alt: "Gallery image 13" },
+    { src: "assets/placeholders/a (14).jpg", alt: "Gallery image 14" },
+    { src: "assets/placeholders/a (15).jpg", alt: "Gallery image 15" },
+    { src: "assets/placeholders/a (16).jpg", alt: "Gallery image 16" },
+    { src: "assets/placeholders/a (17).jpg", alt: "Gallery image 17" },
+    { src: "assets/placeholders/a (18).jpg", alt: "Gallery image 18" },
+    { src: "assets/placeholders/a (19).jpg", alt: "Gallery image 19" },
+    { src: "assets/placeholders/a (20).jpg", alt: "Gallery image 20" },
+    { src: "assets/placeholders/a (21).jpg", alt: "Gallery image 21" },
+    { src: "assets/placeholders/a (22).jpg", alt: "Gallery image 22" },
+    { src: "assets/placeholders/a (23).jpg", alt: "Gallery image 23" },
+    { src: "assets/placeholders/a (24).jpg", alt: "Gallery image 24" },
+    { src: "assets/placeholders/a (25).jpg", alt: "Gallery image 25" },
+    { src: "assets/placeholders/a (26).jpg", alt: "Gallery image 26" },
+    { src: "assets/placeholders/a (27).jpg", alt: "Gallery image 27" },
+    { src: "assets/placeholders/a (28).jpg", alt: "Gallery image 28" },
+    { src: "assets/placeholders/a (29).jpg", alt: "Gallery image 29" },
+    { src: "assets/placeholders/a (30).jpg", alt: "Gallery image 30" },
+    { src: "assets/placeholders/a (31).jpg", alt: "Gallery image 31" },
+    { src: "assets/placeholders/a (32).jpg", alt: "Gallery image 32" },
+    { src: "assets/placeholders/a (33).jpg", alt: "Gallery image 33" },
+    { src: "assets/placeholders/a (34).jpg", alt: "Gallery image 34" },
+    { src: "assets/placeholders/a (35).jpg", alt: "Gallery image 35" },
+    { src: "assets/placeholders/a (36).jpg", alt: "Gallery image 36" },
+    { src: "assets/placeholders/a (37).jpg", alt: "Gallery image 37" },
+    { src: "assets/placeholders/a (38).jpg", alt: "Gallery image 38" }
   ],
 
+  // Music — video stills live in assets/music/{YouTube ID}.jpg.
+  sessions: [
+    { id: "gxp5dZxMv_4", title: "Tribal Techno Jam", instruments: "BOHM, DFAM, Mother-32 & Spectravox", duration: "04:59" },
+    { id: "sm1fOxm99CE", title: "Ambient Jam", instruments: "Spectravox, DVINA & TouchDesigner", duration: "04:24" },
+    { id: "GrFETcTD8N0", title: "Live AV Jam", instruments: "TouchDesigner, DFAM, Mother-32 & Subharmonicon", duration: "09:13" },
+    { id: "WyBtYFmiLU4", title: "TouchDesigner × DFAM", instruments: "Live AV Jam", duration: "03:07" },
+    { id: "DJ9qV3kY3rQ", title: "Distorted Rhythms", instruments: "Mother-32 & Subharmonicon", duration: "01:07" }
+  ],
+  shorts: [
+    { id: "1y9r8ErCUAo", title: "DVINA & ROAT", duration: "01:13" },
+    { id: "nMfZzM-jT2g", title: "Spectravox & DVINA", duration: "01:41" },
+    { id: "BBMNED5OIhA", title: "Modular × TouchDesigner", duration: "00:55" },
+    { id: "HUulvVOMdqM", title: "Korg Electribe ESX-1", duration: "00:52" },
+    { id: "Uz2-n8BraVE", title: "Spectravox & Abacus", duration: "00:34" },
+    { id: "buLflur_1No", title: "BOHM & DFAM", duration: "00:43" }
+  ],
   releases: [
     {
       title: "Anatore",
       url: "https://ilginicozu.bandcamp.com/album/anatore",
-      cover: "https://f4.bcbits.com/img/a1692139937_10.jpg",
-      format: "Digital Album",
+      cover: "assets/music/a1692139937.jpg",
+      bandcamp: "album=3346567255",
       release: "Released January 7, 2024",
       note: "Indigenous Breakcore",
-      tracks: "3 tracks",
+      tracks: 3,
       tags: ["breakcore", "experimental", "drum & bass"]
     },
     {
       title: "Sonic.xp",
       url: "https://ilginicozu.bandcamp.com/album/sonic-xp",
-      cover: "https://f4.bcbits.com/img/a1612421744_10.jpg",
-      format: "Digital Album",
+      cover: "assets/music/a1612421744.jpg",
+      bandcamp: "album=264413181",
       release: "Released July 13, 2023",
-      tracks: "2 tracks",
+      tracks: 2,
       tags: ["experimental", "acousmatic", "electro-acoustic"]
     },
     {
       title: "Cardenias",
       url: "https://ilginicozu.bandcamp.com/album/cardenias",
-      cover: "https://f4.bcbits.com/img/a2798357965_10.jpg",
-      format: "Digital Album",
+      cover: "assets/music/a2798357965.jpg",
+      bandcamp: "album=3514974215",
       release: "Released November 23, 2022",
-      tracks: "3 tracks",
+      tracks: 3,
       note: "Composed for and premiered in an octaphonic setting, these pieces explore timbres hidden within mundane materials and instruments performed with extended techniques.",
       tags: ["experimental", "acousmatic", "musique concrete"]
     },
     {
       title: "Uzlaşma: Music for a Theater Play",
+      label: "Uzlaşma",
       url: "https://ilginicozu.bandcamp.com/track/uzla-ma-music-for-a-theater-play",
-      cover: "https://f4.bcbits.com/img/a3132380601_10.jpg",
-      format: "Digital Track",
+      cover: "assets/music/a3132380601.jpg",
+      bandcamp: "track=2325934372",
       release: "Released October 16, 2021",
-      tracks: "Single track",
+      tracks: 1,
       tags: ["acoustic", "electro-acoustic", "theater music"]
     },
     {
       title: "Variations",
       url: "https://ilginicozu.bandcamp.com/track/variations",
-      cover: "https://f4.bcbits.com/img/a3523661742_10.jpg",
-      format: "Digital Track",
+      cover: "assets/music/a3523661742.jpg",
+      bandcamp: "track=1584485248",
       release: "Released September 7, 2021",
-      tracks: "Single track",
+      tracks: 1,
       tags: ["experimental", "acoustic", "piano solo"]
     },
     {
       title: "Anatolian Sellers - Movement I // Performed by Hezarfen Ensemble",
+      label: "Anatolian Sellers",
       url: "https://ilginicozu.bandcamp.com/track/anatolian-sellers-movement-i-performed-by-hezarfen-ensemble",
-      cover: "https://f4.bcbits.com/img/a3285185093_10.jpg",
-      format: "Digital Track",
+      cover: "assets/music/a3285185093.jpg",
+      bandcamp: "track=1194549766",
       release: "Released April 9, 2021",
-      tracks: "Single track",
+      tracks: 1,
       tags: ["experimental", "acousmatic"]
     }
   ]

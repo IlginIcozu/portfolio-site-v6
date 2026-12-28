@@ -6,7 +6,7 @@
    No libraries. Two rules keep the site light:
      1. nothing heavy exists until it is needed — players, previews, sketches
         and work details are created on demand and removed when out of view;
-     2. nothing runs every frame — motion is CSS, visibility is observed.
+     2. collection artwork is drawn once and rescaled on resize.
    ───────────────────────────────────────────────────────────────────────── */
 
 (function () {
@@ -408,12 +408,12 @@
     }
   }
 
-  function startPreview(row, dwell = 260) {
+  function startPreview(row, dwell = 260, project) {
     const art = row.closest(".work");
-    const p = works.get(art.id);
+    const p = project || works.get(art.id);
     const src = p && previewOf(p);
     const strip = $("[data-media]", row);
-    if (!src || !strip || art.classList.contains("is-open")) return;
+    if (!src || !strip || art?.classList.contains("is-open")) return;
     const state = { row, el: null, timer: 0, off: null };
     preview = state;
     // a short dwell, so sweeping the pointer down the list loads nothing
@@ -466,7 +466,7 @@
   }
 
   function initPreviews() {
-    if (reduced || conn.saveData) return;
+    if (!works.size || reduced || conn.saveData) return;
 
     // banners: the one most in view plays, everything else is a still
     const banners = $$(".work-row.banner");
@@ -503,8 +503,8 @@
 
   /* ── sketches: load when approached, pause when out of view ───────────── */
 
-  function initSketches() {
-    const hosts = $$("[data-sketch], [data-live]");
+  function initSketches(panel) {
+    const hosts = $$("[data-live]", panel);
     if (!hosts.length || !("IntersectionObserver" in window)) return;
     const io = new IntersectionObserver(
       (entries) => {
@@ -633,238 +633,326 @@
     } else lb.img.src = url(src);
     lb.img.alt = inner ? inner.alt : "";
     lb.alt.textContent = inner ? inner.alt : "";
-    lb.count.textContent = `${pad2(lb.i + 1)} / ${pad2(n)}`;
+    lb.count.textContent = pad2(lb.i + 1);
   }
 
-  /* ── visual: background film (one Vimeo player at a time) ─────────────── */
+  /* ── collections: shared tabs, keyboard controls and viewer ──────────── */
 
-  // Films alternate: a random one starts, and when it ends the next takes
-  // over. The player is told to pause while the hero is scrolled away.
-  function initFilm() {
-    const host = $("[data-films]");
-    if (!host || reduced || conn.saveData) return;
-    const ids = host.dataset.films.split(",").map((s) => s.trim()).filter(Boolean);
-    if (!ids.length) return;
-    let cur = (Math.random() * ids.length) | 0;
-    let frame = null;
-    const say = (f, method, value) => {
-      try { f.contentWindow.postMessage(JSON.stringify(value === undefined ? { method } : { method, value }), "https://player.vimeo.com"); } catch (err) {}
-    };
-
-    function load(id) {
-      const f = doc.createElement("iframe");
-      f.src = `https://player.vimeo.com/video/${id}?background=1&autoplay=1&muted=1&dnt=1`;
-      f.allow = "autoplay; fullscreen";
-      f.tabIndex = -1;
-      f.title = "";
-      // the player only accepts commands once it has announced "ready"; ask on
-      // load as well, and show the film regardless if it never answers
-      f.__hello = () => {
-        if (ids.length > 1) {
-          say(f, "setLoop", false);
-          say(f, "addEventListener", "ended");
-        }
-        say(f, "addEventListener", "timeupdate");
-      };
-      f.addEventListener("load", () => {
-        f.__hello();
-        setTimeout(() => f.classList.add("is-on"), 3500);
+  function bindCollection(root, select, resolve = () => null) {
+    const tabs = $$('[role="tab"]', root);
+    const panels = tabs.map((tab) => doc.getElementById(tab.getAttribute("aria-controls")));
+    function activate(index, hash) {
+      tabs.forEach((tab, i) => {
+        tab.setAttribute("aria-selected", String(i === index));
+        tab.tabIndex = i === index ? 0 : -1;
+        panels[i].hidden = i !== index;
       });
-      host.appendChild(f);
-      return f;
+      select(panels[index], DATA[tabs[index].dataset.list], hash);
+    }
+    tabs.forEach((tab, i) => {
+      tab.addEventListener("click", () => {
+        activate(i);
+        history.replaceState(null, "", `#${panels[i].id}`);
+      });
+      tab.addEventListener("keydown", (e) => {
+        const target = { ArrowLeft: i - 1, ArrowRight: i + 1, Home: 0, End: tabs.length - 1 }[e.key];
+        if (target === undefined) return;
+        e.preventDefault();
+        const tabToOpen = tabs[(target + tabs.length) % tabs.length];
+        tabToOpen.focus();
+        tabToOpen.click();
+      });
+    });
+    function fromHash() {
+      const hash = location.hash.slice(1);
+      if (hash === "cc-store" && panels.some((p) => p.childElementCount)) return;
+      const linked = resolve(hash);
+      const index = panels.findIndex((p, i) => p.id === hash || DATA[tabs[i].dataset.list] === linked);
+      activate(Math.max(0, index), hash);
+    }
+    fromHash();
+    window.addEventListener("hashchange", fromHash);
+  }
+
+  // One inline detail per collection. A multi-column row opens as a unit,
+  // including any two-row still touching it. Stacked works open individually.
+  function bindViewer(root, step, onClose) {
+    const player = $(".collection-player", root);
+    const stage = $(".player-stage", player);
+    const link = $(".collection-link", player);
+    const behavior = reduced ? "auto" : "smooth";
+    let selected;
+
+    function lastInRow(button) {
+      if (button.hasAttribute("data-reel")) return button.closest(".collection-bar");
+      let last, bottom = -Infinity;
+      for (const tile of button.parentElement.children) {
+        if (tile === player) continue;
+        const rect = tile.getBoundingClientRect();
+        if (last && rect.top >= bottom - 0.5) break;
+        bottom = Math.max(bottom, rect.bottom);
+        if (last || tile === button) last = tile;
+      }
+      return last;
     }
 
-    window.addEventListener("message", (e) => {
-      if (!frame || e.source !== frame.contentWindow) return;
-      let d = e.data;
-      if (typeof d === "string") { try { d = JSON.parse(d); } catch (err) { return; } }
-      if (!d) return;
-      if (d.event === "ready") frame.__hello();
-      if (d.event === "timeupdate") frame.classList.add("is-on");
-      if (d.event === "ended" && ids.length > 1) {
-        const old = frame;
-        old.classList.remove("is-on");
-        setTimeout(() => old.remove(), 1500);
-        cur = (cur + 1) % ids.length;
-        frame = load(ids[cur]);
+    function close(restore = true) {
+      if (player.hidden) return;
+      player.hidden = true;
+      stage.replaceChildren();
+      root.append(player);
+      selected.setAttribute("aria-expanded", "false");
+      if (onClose) onClose();
+      if (restore) {
+        selected.focus({ preventScroll: true });
+        selected.scrollIntoView({ behavior, block: "nearest" });
+      }
+      selected = null;
+    }
+
+    function open(button, render) {
+      if (selected === button) return close();
+      close(false);
+      lastInRow(button).after(player);
+      render();
+      player.hidden = false;
+      player.focus({ preventScroll: true });
+      player.scrollIntoView({ behavior, block: "start" });
+    }
+
+    // Reflow with the cards on rotation. Moving a playing iframe with
+    // insertBefore would restart the film, so keep it in place on older browsers.
+    matchMedia("(max-width: 740px)").addEventListener("change", () => {
+      if (!selected || selected.hasAttribute("data-reel")) return;
+      const panel = selected.parentElement;
+      if (!panel.moveBefore && $("iframe", stage)) return;
+      const focused = player.contains(doc.activeElement) ? doc.activeElement : null;
+      player.hidden = true;
+      const end = lastInRow(selected);
+      if (end.nextElementSibling !== player) {
+        if (panel.moveBefore) panel.moveBefore(player, end.nextSibling);
+        else end.after(player);
+      }
+      player.hidden = false;
+      if (focused) {
+        focused.focus({ preventScroll: true });
+        player.scrollIntoView({ block: "start" });
       }
     });
 
-    // after first paint, so the page's own content is never queued behind it
-    const start = () => { frame = load(ids[cur]); };
-    "requestIdleCallback" in window ? requestIdleCallback(start, { timeout: 1500 }) : setTimeout(start, 400);
-
-    new IntersectionObserver((entries) => {
-      entries.forEach((en) => frame && say(frame, en.isIntersecting ? "play" : "pause"));
-    }).observe(host);
-  }
-
-  /* ── visual: reel (stage + film strip) ────────────────────────────────── */
-
-  // One film on the stage at a time, cross-faded from a second <video> so a
-  // switch never shows black. The strip is the index and the timeline: the
-  // red line on the current frame is the time left before the next film.
-  function initReel() {
-    const reel = doc.getElementById("vis-reel");
-    if (!reel) return;
-    const films = (DATA.visualVideos || []).slice();
-    if (!films.length) { reel.remove(); return; }
-    for (let i = films.length - 1; i > 0; i--) {
-      const j = (Math.random() * (i + 1)) | 0;
-      [films[i], films[j]] = [films[j], films[i]];
-    }
-    const N = films.length;
-    const HOLD = parseInt(reel.dataset.interval, 10) || 15000; // ms per film
-    reel.style.setProperty("--reel-ms", `${HOLD}ms`);
-
-    reel.innerHTML = `
-      <div class="reel-stage">
-        <video muted playsinline loop preload="none" tabindex="-1"></video>
-        <video muted playsinline loop preload="none" tabindex="-1"></video>
-        <span class="reel-count mono" aria-live="off"></span>
-      </div>
-      <div class="reel-strip" role="group" aria-label="Films">
-        ${films
-          .map((f, i) => `<button class="reel-thumb" type="button" aria-label="Film ${i + 1} of ${N}" style="${tint(posterOf(f))}">${pic(posterOf(f), { sizes: "10vw" })}</button>`)
-          .join("")}
-      </div>`;
-    settle(reel);
-
-    const vids = $$("video", reel);
-    const thumbs = $$(".reel-thumb", reel);
-    const count = $(".reel-count", reel);
-    let front = 0, index = -1, visible = false, timer = 0, token = 0;
-
-    function schedule() {
-      clearTimeout(timer);
-      if (N > 1 && visible && !reduced) timer = setTimeout(() => show(index + 1), HOLD);
-    }
-
-    function show(to) {
-      index = (to + N) % N;
-      const mine = ++token;
-      const next = vids[1 - front];
-      const prev = vids[front];
-      const film = films[index];
-
-      thumbs.forEach((t, i) => t.classList.toggle("is-on", false));
-      void reel.offsetWidth; // restart the playhead animation
-      thumbs[index].classList.add("is-on");
-      count.textContent = `${pad2(index + 1)} / ${pad2(N)}`;
-
-      next.poster = oneUrl(posterOf(film), 1600);
-      next.src = filmSrc(film);
-      let swapped = false;
-      const swap = () => {
-        if (swapped || mine !== token) return;
-        swapped = true;
-        next.classList.add("is-on");
-        prev.classList.remove("is-on");
-        front = 1 - front;
-        // free the outgoing film once it has faded
-        setTimeout(() => { if (mine === token) { prev.pause(); prev.removeAttribute("src"); prev.load(); } }, 700);
-      };
-      next.addEventListener("loadeddata", swap, { once: true });
-      setTimeout(swap, 2500); // slow link: show the poster rather than wait
-      if (visible && !reduced) { const p = next.play(); if (p) p.catch(() => {}); }
-      else next.load();
-      schedule();
-    }
-
-    thumbs.forEach((t, i) => t.addEventListener("click", () => show(i)));
-
-    new IntersectionObserver(
-      (entries) => {
-        entries.forEach((en) => {
-          visible = en.isIntersecting;
-          reel.classList.toggle("is-paused", !visible);
-          const v = vids[front];
-          if (visible) {
-            if (index < 0) show(0);
-            else if (!reduced && v.getAttribute("src")) { const p = v.play(); if (p) p.catch(() => {}); schedule(); }
-          } else {
-            clearTimeout(timer);
-            vids.forEach((x) => x.pause());
-          }
-        });
-      },
-      { threshold: 0.15 }
-    ).observe(reel);
-
-    if (reduced) vids.forEach((v) => { v.controls = true; });
-  }
-
-  /* ── visual: still-image montage ──────────────────────────────────────── */
-
-  // A single frame cuts through the stills in random order. The next image is
-  // fetched and decoded one beat ahead, so a cut never lands on an empty frame.
-  function initStills() {
-    const wrap = doc.getElementById("vis-stills");
-    if (!wrap) return;
-    const stills = (DATA.visualStills || []).slice();
-    if (!stills.length) { wrap.remove(); return; }
-    const BEAT = parseInt(wrap.dataset.interval, 10) || 1000; // ms per still
-
-    const make = (src, eager) => {
-      const img = new Image();
-      img.alt = "";
-      img.decoding = "async";
-      img.draggable = false;
-      if (eager) img.fetchPriority = "high";
-      const m = MEDIA[src];
-      if (m) {
-        img.sizes = "100vw";
-        img.srcset = m.v.map((w) => `${url(m.b)}-${w}.webp ${w}w`).join(", ");
-        img.src = `${url(m.b)}-${m.v[m.v.length - 1]}.webp`;
-      } else img.src = url(src);
-      return img;
-    };
-
-    const layers = new Array(stills.length).fill(null);
-    const count = doc.createElement("span");
-    count.className = "stills-count mono";
-    wrap.appendChild(count);
-
-    const get = (i) => {
-      if (!layers[i]) {
-        layers[i] = make(stills[i], i === 0);
-        wrap.insertBefore(layers[i], count);
+    function select(button, index, group) {
+      selected?.setAttribute("aria-expanded", "false");
+      selected = button;
+      selected.setAttribute("aria-expanded", "true");
+      if (button.classList.contains("sleeve")) {
+        $(".is-current", button.parentElement)?.classList.remove("is-current");
+        button.classList.add("is-current");
       }
-      return layers[i];
-    };
-    const pick = (not) => {
-      let n = not;
-      while (n === not && stills.length > 1) n = (Math.random() * stills.length) | 0;
-      return n;
-    };
-
-    let cur = 0;
-    get(0).classList.add("is-on");
-    count.textContent = `${pad2(1)} / ${pad2(stills.length)}`;
-    wrap.style.cssText += tint(stills[0]);
-    if (reduced || stills.length < 2) return;
-
-    let next = -1, timer = 0, visible = false, held = false;
-    function beat() {
-      if (next < 0) { next = pick(cur); get(next); return; }
-      const img = get(next);
-      if (!(img.complete && img.naturalWidth)) return; // not here yet: hold this frame
-      layers[cur].classList.remove("is-on");
-      img.classList.add("is-on");
-      cur = next;
-      count.textContent = `${pad2(cur + 1)} / ${pad2(stills.length)}`;
-      next = pick(cur);
-      get(next);
+      $("[data-position]", player).innerHTML = `${pad2(index + 1)}<span> — ${esc(group)}</span>`;
     }
-    const run = () => { clearInterval(timer); timer = visible && !held ? setInterval(beat, BEAT) : 0; };
 
-    wrap.addEventListener("click", () => { held = !held; wrap.title = held ? "Paused — click to resume" : ""; run(); });
-    new IntersectionObserver((entries) => {
-      entries.forEach((e) => { visible = e.isIntersecting; run(); });
-    }, { threshold: 0.1 }).observe(wrap);
+    $("[data-prev]", player).addEventListener("click", () => step(-1));
+    $("[data-next]", player).addEventListener("click", () => step(1));
+    player.addEventListener("click", (e) => { if (e.target.closest("[data-dismiss]")) close(); });
+    root.addEventListener("keydown", (e) => {
+      if (player.hidden || e.defaultPrevented) return;
+      if (e.key === "Escape" && !doc.fullscreenElement) return close();
+      if (!player.contains(e.target) || e.target.tagName === "VIDEO") return;
+      if (e.key === "ArrowLeft") step(-1);
+      if (e.key === "ArrowRight") step(1);
+    });
+    return { player, stage, link, open, close, select };
   }
 
-  /* ── music: YouTube facades + releases ────────────────────────────────── */
+  /* ── Visual and Code galleries ──────────────────────────────────────── */
+
+  function stillTile({ src, alt }, i) {
+    const no = pad2(i + 1);
+    // Keep the large slots aligned with complete rows at both grid widths.
+    const large = (i === 0 || i === 11);
+    const sizes = large ? "(max-width:740px) 100vw, 50vw" : "(max-width:740px) 50vw, 25vw";
+    return `<button type="button" class="still${large ? " still--large" : ""}" aria-controls="work-viewer" aria-expanded="false" aria-label="View still ${no}. ${esc(alt)}" style="${tint(src)}">
+      ${pic(src, { sizes })}
+      <span class="sleeve-top mono"><span>${no}</span><span aria-hidden="true" class="still-sign"></span></span>
+    </button>`;
+  }
+
+  function visualTile(item, i, list) {
+    const no = pad2(i + 1);
+    const film = list === DATA.visualVideos;
+    const live = list === DATA.codeLive;
+    const title = film ? `Motion ${no}` : item.title;
+    const art = film ? posterOf(item) : coverOf(item);
+    const meta = film ? "GLSL & TouchDesigner" : item.context;
+    return `<button type="button" class="sleeve${!i && film ? " is-current" : ""}"
+        aria-controls="work-viewer" aria-expanded="false" aria-label="${live ? "Open" : "Watch"} ${esc(title)}">
+      <span class="visual-image${live && item.media.frameClass === "media-square" ? " square" : ""}" data-media ${live ? `data-live="${esc(item.media.src)}"` : `style="${tint(art)}"`}>
+        ${pic(art, { sizes: `(max-width:740px) 100vw, ${film ? 45 : 62}vw`, eager: !film || !i })}
+      </span>
+      <span class="sleeve-top mono"><span>${no}</span>${item.year ? `<span>${esc(item.year)}</span>` : ""}</span>
+      <span class="sleeve-caption">
+        <span><b>${esc(item.label || title)}</b><span class="mono">${esc(meta)}</span></span>
+        <span class="sleeve-play" aria-hidden="true"></span>
+      </span>
+    </button>`;
+  }
+
+  function initGallery() {
+    const root = $(".visual");
+    if (!root) return;
+    const code = root.classList.contains("code");
+    const projects = code ? DATA.codeExhibitions : DATA.immersiveExperience;
+    const live = code ? DATA.codeLive : [];
+    const films = DATA.visualVideos, reel = DATA.visualReel;
+    const originals = code ? DATA.codeImages : DATA.visualStills;
+    const stills = originals.slice();
+    const reelButton = $("[data-reel]", root);
+    const slugs = new Map();
+    for (const list of [projects, live]) {
+      list.forEach((item, index) => slugs.set(slug(item.title), { list, index }));
+    }
+    const viewer = bindViewer(root, step, () => {
+      setSequence(false);
+      if (slugs.has(location.hash.slice(1))) {
+        history.replaceState(null, "", `#${$('[role="tabpanel"]:not([hidden])', root).id}`);
+      }
+    });
+    const { player, stage, link } = viewer;
+    const sequence = $("[data-sequence]", player);
+    let buttons, current, position, cycling = false, timer;
+
+    function watchReel(player) {
+      for (const value of ["ended", "timeupdate"]) {
+        player.postMessage({ method: "addEventListener", value }, "https://player.vimeo.com");
+      }
+    }
+
+    function setSequence(enabled) {
+      clearTimeout(timer);
+      cycling = enabled;
+      const isStill = current === stills;
+      sequence.textContent = isStill ? (enabled ? "Pause" : "Slideshow") : (enabled ? "Loop one" : "Play all");
+      if (isStill && enabled) timer = setTimeout(() => step(1), 3000);
+      const video = $("video", stage);
+      if (video) video.loop = !enabled;
+    }
+
+    function show(list, i, autoplay = true) {
+      stopPreview();
+      current = list;
+      position = (i + list.length) % list.length;
+      const item = list[position];
+      const no = pad2(position + 1);
+      const project = list === projects || list === live;
+      const label = code ? $('[role="tab"][aria-selected="true"]', root).textContent.trim()
+        : list === projects ? "Immersive" : list === films ? "Motion" : list === stills ? "Stills · TouchDesigner" : "Reel";
+      viewer.select(list === reel ? reelButton : buttons[position], position, label);
+      player.classList.toggle("is-still", list === stills);
+      player.classList.toggle("is-sketch", list === live);
+      link.hidden = !project && list !== reel;
+      sequence.hidden = !link.hidden;
+      if (list === stills) {
+        stage.innerHTML = pic(item.src, { eager: true, alt: item.alt, sizes: "100vw" });
+        settle(stage);
+      } else if (list === films) {
+        stage.innerHTML = `
+          <video controls autoplay playsinline aria-label="Motion ${no}"
+             poster="${oneUrl(posterOf(item))}" src="${filmSrc(item)}"></video>
+          <h2 class="h2">Motion ${no} <span class="mono dim">GLSL &amp; TouchDesigner</span></h2>`;
+        $("video", stage).addEventListener("ended", () => step(1));
+      } else {
+        const { id, src, frameClass } = project ? item.media : item;
+        let url;
+        if (list === live) {
+          url = src;
+          link.href = src;
+          link.textContent = "Full view ↗";
+        } else if (id) {
+          url = `https://player.vimeo.com/video/${id}?autoplay=${autoplay ? 1 : 0}&title=0&byline=0&portrait=0&dnt=1`;
+          link.href = `https://vimeo.com/${id}`;
+          link.textContent = "Vimeo ↗";
+        } else {
+          const video = new URL(src).pathname.split("/").pop();
+          url = `${src}&autoplay=${autoplay ? 1 : 0}&playsinline=1`;
+          link.href = `https://www.youtube.com/watch?v=${video}`;
+          link.textContent = "YouTube ↗";
+        }
+        const gallery = item.postMedia ? wallHtml(item.postMedia, item.title) : "";
+        const details = project ? `${textHtml(item)}${gallery}
+          <div class="work-close"><button type="button" class="text-btn mono" data-dismiss>Close −</button></div>` : "";
+        stage.innerHTML = `
+          <iframe title="${esc(item.title)}" allow="${ALLOW}" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"
+            class="${frameClass === "media-square" ? "square" : ""}" src="${esc(url)}"></iframe>
+          <h2 class="h2">${esc(item.title)}</h2>${details}`;
+        if (gallery) settle(stage);
+        if (project) history.replaceState(null, "", `#${slug(item.title)}`);
+        else if (position < reel.length - 1) {
+          const frame = $("iframe", stage);
+          frame.addEventListener("load", () => watchReel(frame.contentWindow), { once: true });
+        }
+      }
+      setSequence(cycling);
+    }
+
+    function step(by) { show(current, position + by); }
+    sequence.addEventListener("click", () => setSequence(!cycling));
+    reelButton?.addEventListener("click", () => viewer.open(reelButton, () => show(reel, 0)));
+    // Advance the two former background films as one reel, stopping after the second.
+    window.addEventListener("message", (e) => {
+      if (e.origin !== "https://player.vimeo.com" || current !== reel || player.hidden || position >= reel.length - 1) return;
+      if (e.source !== $("iframe", stage)?.contentWindow) return;
+      let data = e.data;
+      if (typeof data === "string") { try { data = JSON.parse(data); } catch { return; } }
+      if (data?.event === "ready") watchReel(e.source);
+      if (data?.event === "ended" || (data?.event === "timeupdate" && data.data?.percent >= 0.999)) step(1);
+    });
+
+    bindCollection(root, (panel, list, hash) => {
+      stopPreview();
+      const deepLink = slugs.get(hash);
+      viewer.close(false);
+      // When switching from far down the contact sheet, start at the new collection's first work.
+      if (hash === undefined && panel.parentElement.getBoundingClientRect().top < 0) {
+        panel.parentElement.scrollIntoView();
+      }
+      if (list === originals) {
+        // The grid, arrow keys and slideshow all use this one shuffled copy.
+        // On repeat visits, pick a different lead image before shuffling the rest.
+        list = stills;
+        for (let i = 0; i < stills.length - 1; i++) {
+          const start = i === 0 && panel.childElementCount ? 1 : i;
+          const j = start + Math.floor(Math.random() * (stills.length - start));
+          [stills[i], stills[j]] = [stills[j], stills[i]];
+        }
+      }
+      if (!panel.childElementCount || list === stills) {
+        panel.innerHTML = list.map(list === stills ? stillTile : visualTile).join("");
+        $$("button", panel).forEach((button, i) => {
+          button.addEventListener("click", () => viewer.open(button, () => show(list, i)));
+          if (list === stills) return;
+          const project = list !== films ? list[i] : { media: { type: "video", src: list[i] } };
+          const activate = () => {
+            $(".is-current", panel)?.classList.remove("is-current");
+            button.classList.add("is-current");
+            if (list !== live && canHover && !reduced && !conn.saveData && player.hidden && (list === films || window.innerWidth > 740)) {
+              stopPreview();
+              startPreview(button, 300, project);
+            }
+          };
+          button.addEventListener("pointerenter", (e) => { if (e.pointerType === "mouse") activate(); });
+          button.addEventListener("focus", () => { if (button.matches(":focus-visible")) activate(); });
+          button.addEventListener("pointerleave", stopPreview);
+          button.addEventListener("blur", stopPreview);
+        });
+        if (list === live) initSketches(panel);
+        settle(panel);
+      }
+      buttons = $$("button", panel);
+      if (deepLink) viewer.open(buttons[deepLink.index], () => show(list, deepLink.index, false));
+    }, (hash) => slugs.get(hash)?.list);
+  }
+
+  /* ── YouTube tutorials and music collection ──────────────────────────── */
 
   // A still and a play button stand in for every player; the real embed is
   // only created on click (one YouTube iframe costs more than this whole site).
@@ -899,47 +987,92 @@
     settle();
   }
 
-  function mountReleases(targetId, items) {
-    const target = doc.getElementById(targetId);
-    if (!target || !items) return;
-    target.innerHTML = items
-      .map((r, i) => {
-        // Bandcamp serves each cover at several sizes: _2 ≈ 350px, _16 ≈ 700px
-        const small = r.cover.replace(/_\d+\.jpg$/, "_2.jpg");
-        const large = r.cover.replace(/_\d+\.jpg$/, "_16.jpg");
-        const sized = small !== r.cover;
-        return `
-        <a class="release" href="${esc(r.url)}" target="_blank" rel="noopener noreferrer">
-          <span class="release-no mono">${pad2(i + 1)}</span>
-          <span class="release-cover">
-            <img src="${esc(sized ? small : r.cover)}"${sized ? ` srcset="${esc(small)} 350w, ${esc(large)} 700w" sizes="152px"` : ""}
-              data-full="${esc(r.cover)}" alt="${esc(r.title)} — cover" width="350" height="350" loading="lazy" decoding="async" draggable="false" data-fade>
-          </span>
-          <span class="release-main">
-            <b>${esc(r.title)}</b>
-            ${r.note ? `<p>${esc(r.note)}</p>` : ""}
-          </span>
-          <span class="release-meta mono">
-            <span>${esc(r.format)}</span>
-            <span>${esc(r.release)}</span>
-            <span>${esc(r.tracks)}</span>
-            ${r.tags && r.tags.length ? `<span>${r.tags.map(esc).join(" · ")}</span>` : ""}
-          </span>
-          <span class="release-go" aria-hidden="true">↗</span>
-        </a>`;
-      })
-      .join("");
-    // if a sized variant is ever refused, fall back to the file named in data.js
-    $$("img[data-full]", target).forEach((img) =>
-      img.addEventListener("error", () => {
-        if (img.dataset.full && img.src !== img.dataset.full) {
-          img.removeAttribute("srcset");
-          img.src = img.dataset.full;
-          delete img.dataset.full;
-        }
-      })
-    );
-    settle(target);
+
+  function releaseFormat(item) {
+    return item.tracks === 1 ? "Track" : `Album / ${item.tracks} tracks`;
+  }
+
+  function sleeveHtml(item, i) {
+    const title = esc(item.label || item.title);
+    const art = item.cover || `assets/music/${item.id}.jpg`;
+    const meta = item.bandcamp ? releaseFormat(item) : item.instruments || "Short";
+    return `
+      <button class="sleeve${i === 0 ? " is-current" : ""}" type="button" aria-controls="work-viewer" aria-expanded="false"
+        aria-label="${item.bandcamp ? "Listen to" : "Watch"} ${esc(item.title)}">
+        ${pic(art, { eager: i === 0 })}
+        <span class="sleeve-top mono"><span>${pad2(i + 1)}</span><span>${esc(item.duration || item.release.slice(-4))}</span></span>
+        <span class="sleeve-spine">${title}</span>
+        <span class="sleeve-caption">
+          <span><b>${title}</b><span class="mono">${esc(meta)}</span></span>
+          <span class="sleeve-play" aria-hidden="true"></span>
+        </span>
+      </button>`;
+  }
+
+  function initMusic() {
+    const root = $(".music");
+    if (!root) return;
+    const [bandcamp, youtube] = $$(".collection-link", root);
+    const viewer = bindViewer(root, (by) => show(position + by));
+    const { player, stage, link } = viewer;
+    let list, position, buttons;
+
+    // One embedded player at a time. Replacing it also stops the previous work.
+    function show(i) {
+      position = (i + list.length) % list.length;
+      const item = list[position];
+      const isShort = list === DATA.shorts;
+      const type = item.bandcamp ? "Releases" : isShort ? "Shorts" : "Live sessions";
+      viewer.select(buttons[position], position, type);
+      link.textContent = item.bandcamp ? "Bandcamp ↗" : "YouTube ↗";
+      link.href = item.url || `https://www.youtube.com/watch?v=${item.id}`;
+      player.classList.toggle("is-record", !!item.bandcamp);
+      player.classList.toggle("is-short", isShort);
+      const heading = `<h2 class="h2" id="player-title">${esc(item.title)}</h2>`;
+      if (item.bandcamp) {
+        const album = item.bandcamp.startsWith("album=");
+        // The large player needs 120px of controls, track-list padding and 33px per track.
+        const height = album ? 142 + item.tracks * 33 : 120;
+        stage.innerHTML = `
+          <img class="player-cover" src="${esc(item.cover)}" alt="">
+          <div class="player-info">
+            <p class="mono dim">Digital ${releaseFormat(item)}</p>
+            ${heading}
+            <p class="mono dim">${esc(item.release)}</p>
+            ${item.note ? `<p>${esc(item.note)}</p>` : ""}
+            <iframe title="${esc(item.title)} on Bandcamp" style="--player-height:${height}px"
+              class="${album ? "album" : "track"}"
+              src="https://bandcamp.com/EmbeddedPlayer/${esc(item.bandcamp)}/size=large/bgcol=151515/linkcol=f1efe9/artwork=none/tracklist=${album}/transparent=true/"></iframe>
+            <p class="mono dim">${item.tags.map(esc).join(" · ")}</p>
+          </div>`;
+      } else {
+        stage.innerHTML = `
+          <iframe title="${esc(item.title)}" allow="${ALLOW}" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"
+            src="https://www.youtube.com/embed/${esc(item.id)}?autoplay=1&rel=0&playsinline=1"></iframe>
+          ${heading}`;
+      }
+    }
+
+    bindCollection(root, (panel, items) => {
+      viewer.close(false);
+      list = items;
+      bandcamp.hidden = list !== DATA.releases;
+      youtube.hidden = !bandcamp.hidden;
+      const built = panel.childElementCount > 0;
+      if (!built) panel.innerHTML = list.map(sleeveHtml).join("");
+      buttons = $$(".sleeve", panel);
+      if (built) return;
+      buttons.forEach((button, i) => {
+        const expand = () => {
+          $(".is-current", panel).classList.remove("is-current");
+          button.classList.add("is-current");
+        };
+        button.addEventListener("pointerenter", (e) => { if (e.pointerType === "mouse") expand(); });
+        button.addEventListener("focus", expand);
+        button.addEventListener("click", () => viewer.open(button, () => show(i)));
+      });
+      settle(panel);
+    });
   }
 
   /* ── MOPs: documentation, lessons, embeds ─────────────────────────────── */
@@ -1051,12 +1184,12 @@
   /* ── home: the artwork and its sound ──────────────────────────────────── */
 
   function initHome() {
-    const frame = $("[data-art]");
+    const frame = $("iframe[data-art]");
     if (!frame) return;
     const btn = $("[data-sound]");
     const label = btn && $("[data-sound-label]", btn);
     if (reduced) { if (btn) btn.hidden = true; return; } // a still, dark field instead
-    frame.src = frame.dataset.art;
+    frame.src = frame.dataset.art + (new URLSearchParams(location.search).has("fps") ? "?fps" : "");
 
     const post = (msg) => { try { frame.contentWindow.postMessage(msg, "*"); } catch (err) {} };
     // same-origin call when possible: it keeps the click's permission to start audio
@@ -1146,25 +1279,18 @@
 
   /* ── go ───────────────────────────────────────────────────────────────── */
 
-  mountWorks("immersive-sound-list", DATA.immersiveSound);
-  mountWorks("immersive-experience-list", DATA.immersiveExperience);
-  mountWorks("creative-coding-list", DATA.creativeCoding);
-  mountReleases("release-music-list", DATA.releases);
-
-  const archive = doc.getElementById("creative-coding-archive");
-  if (archive && DATA.creativeCodingExtraGallery) {
-    archive.innerHTML = DATA.creativeCodingExtraGallery.map((p) => wallHtml(p.media, p.title || "Selected work")).join("");
-  }
-
   initNav();
-  initHome();
+  if ($("iframe[data-art]")) {
+    initHome();
+    return;
+  }
+  mountWorks("immersive-sound-list", DATA.immersiveSound);
+  initMusic();
+  initGallery();
+
   initWorks();
   initPreviews();
-  initSketches();
   initLightbox();
-  initFilm();
-  initReel();
-  initStills();
   initYouTube();
   initAccordion();
   initLessons();

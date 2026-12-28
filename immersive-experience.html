@@ -41,19 +41,16 @@
       <a class="row" href="sound.html">
         <span class="row-no mono">01</span>
         <span class="row-name">Sound Design &amp; Music</span>
-        <span class="row-meta mono">10 works</span>
         <span class="row-go" aria-hidden="true">→</span>
       </a>
       <a class="row" href="immersive-experience.html" aria-current="page">
         <span class="row-no mono">02</span>
         <span class="row-name">Visual Content Creation</span>
-        <span class="row-meta mono">02 works</span>
         <span class="row-go" aria-hidden="true">→</span>
       </a>
       <a class="row" href="creative-coding.html">
         <span class="row-no mono">03</span>
         <span class="row-name">Creative Coding</span>
-        <span class="row-meta mono">04 works</span>
         <span class="row-go" aria-hidden="true">→</span>
       </a>
       <a class="row" href="mops.html">
@@ -65,7 +62,6 @@
       <a class="row" href="released-music.html">
         <span class="row-no mono">05</span>
         <span class="row-name">Released Music</span>
-        <span class="row-meta mono">06 releases</span>
         <span class="row-go" aria-hidden="true">→</span>
       </a>
       <a class="row" href="about-contact.html">
@@ -83,45 +79,37 @@
     </div>
   </div>
 
-  <main id="main">
-    <!-- hero over a background film: the two Vimeo films alternate, one player
-         at a time (initFilm in js/app.js) -->
-    <div class="film">
-      <div class="film-bg" data-films="1206998214,1210005304" aria-hidden="true"></div>
-      <section class="hero grid">
-        <p class="hero-no mono rise"><b>02</b> / 06 — Selected works</p>
-        <h1 class="display rise" style="--i:1">Visual Content Creation</h1>
-        <p class="lede hero-lede rise" style="--i:2">Selected works</p>
-      </section>
-    </div>
+  <main id="main" class="collection visual">
+    <header class="collection-hero pad">
+      <p class="hero-no mono rise"><b>02</b> / 06 — Selected works</p>
+      <h1 class="display rise" style="--i:1">Visual Content<br>Creation</h1>
+      <canvas class="collection-art" data-art="visual" aria-hidden="true"></canvas>
+    </header>
 
-    <section class="sec" id="immersive-experience">
-      <div class="sec-head grid">
-        <h2 class="h2">Immersive &amp; Interactive Content</h2>
-        <p class="mono">02 works</p>
+    <section aria-label="Visual collection">
+      <div class="collection-bar pad">
+        <div class="collection-tabs" role="tablist" aria-label="Browse visual work">
+          <button type="button" role="tab" id="immersive-tab" data-list="immersiveExperience" aria-controls="immersive-experience" aria-selected="true">Immersive</button>
+          <button type="button" role="tab" id="motion-tab" data-list="visualVideos" aria-controls="vis-videos" aria-selected="false">Motion</button>
+          <button type="button" role="tab" id="stills-tab" data-list="visualStills" aria-controls="vis-still-images" aria-selected="false">Stills</button>
+        </div>
+        <button class="collection-link mono" type="button" data-reel aria-controls="work-viewer" aria-expanded="false">Play reel</button>
       </div>
-      <!-- data-layout="banner": each work is a full-width banner (remove it for the strip index) -->
-      <div class="works works--banner" id="immersive-experience-list" data-layout="banner">
-        <noscript><p class="grid" style="padding-block:2rem">This portfolio builds its lists with JavaScript — please enable it to view the works.</p></noscript>
-      </div>
+      <div class="sleeves installations" role="tabpanel" id="immersive-experience" aria-labelledby="immersive-tab"></div>
+      <div class="sleeves motion" role="tabpanel" id="vis-videos" aria-labelledby="motion-tab" hidden></div>
+      <div class="contact-sheet" role="tabpanel" id="vis-still-images" aria-labelledby="stills-tab" hidden></div>
+      <noscript><p class="pad">Enable JavaScript to see the collection.</p></noscript>
     </section>
-
-    <section class="sec" id="vis-videos">
-      <div class="sec-head grid">
-        <h2 class="h2">Motion</h2>
-        <p class="mono">Made with GLSL &amp; TouchDesigner</p>
+    <section class="collection-player work-detail visual-player" id="work-viewer" hidden tabindex="-1" aria-label="Visual work">
+      <div class="player-bar mono">
+        <span data-position aria-live="polite"></span>
+        <a class="collection-link" target="_blank" rel="noopener noreferrer">Vimeo ↗</a>
+        <button type="button" data-sequence hidden>Slideshow</button>
+        <button type="button" data-prev>← Prev</button>
+        <button type="button" data-next>Next →</button>
+        <button type="button" data-dismiss>Close −</button>
       </div>
-      <!-- data-interval: how long each film holds the stage, in ms -->
-      <div class="reel" id="vis-reel" data-interval="15000"></div>
-    </section>
-
-    <section class="sec" id="vis-still-images">
-      <div class="sec-head grid">
-        <h2 class="h2">Still Images</h2>
-        <p class="mono">Made with TouchDesigner</p>
-      </div>
-      <!-- data-interval: how long each still holds, in ms. Click to hold a frame. -->
-      <div class="stills" id="vis-stills" data-interval="1000" aria-label="Still image montage"></div>
+      <div class="player-stage"></div>
     </section>
   </main>
 
@@ -130,7 +118,6 @@
       <a class="row" href="creative-coding.html">
         <span class="row-no mono">Next / 03</span>
         <span class="row-name">Creative Coding</span>
-        <span class="row-meta mono">04 works</span>
         <span class="row-go" aria-hidden="true">→</span>
       </a>
     </nav>
@@ -148,6 +135,7 @@
   <script src="js/media.js" defer></script>
   <script src="js/data.js" defer></script>
   <script src="js/app.js" defer></script>
+  <script src="js/drawings.js" defer></script>
 </body>
 
 </html>

@@ -40,19 +40,16 @@
       <a class="row" href="sound.html" aria-current="page">
         <span class="row-no mono">01</span>
         <span class="row-name">Sound Design &amp; Music</span>
-        <span class="row-meta mono">10 works</span>
         <span class="row-go" aria-hidden="true">→</span>
       </a>
       <a class="row" href="immersive-experience.html">
         <span class="row-no mono">02</span>
         <span class="row-name">Visual Content Creation</span>
-        <span class="row-meta mono">02 works</span>
         <span class="row-go" aria-hidden="true">→</span>
       </a>
       <a class="row" href="creative-coding.html">
         <span class="row-no mono">03</span>
         <span class="row-name">Creative Coding</span>
-        <span class="row-meta mono">04 works</span>
         <span class="row-go" aria-hidden="true">→</span>
       </a>
       <a class="row" href="mops.html">
@@ -64,7 +61,6 @@
       <a class="row" href="released-music.html">
         <span class="row-no mono">05</span>
         <span class="row-name">Released Music</span>
-        <span class="row-meta mono">06 releases</span>
         <span class="row-go" aria-hidden="true">→</span>
       </a>
       <a class="row" href="about-contact.html">
@@ -83,11 +79,12 @@
   </div>
 
   <main id="main">
-      <section class="hero grid">
-        <p class="hero-no mono rise"><b>01</b> / 06 — Selected works</p>
-        <h1 class="display rise" style="--i:1">New Media Sound Design &amp; Music</h1>
-        <p class="lede hero-lede rise" style="--i:2">Sound for immersive installations, exhibitions and spaces</p>
-      </section>
+    <header class="collection-hero pad hero-sound">
+      <p class="hero-no mono rise"><b>01</b> / 06 — Selected works</p>
+      <h1 class="display rise" style="--i:1">New Media Sound<br>Design &amp; Music</h1>
+      <p class="lede hero-lede rise" style="--i:2">Sound for immersive installations, exhibitions and spaces</p>
+      <canvas class="collection-art" data-art="sound" aria-hidden="true"></canvas>
+    </header>
 
     <section aria-label="Works">
       <!-- data-desktop="columns": on wide screens the works stand side by side as
@@ -104,7 +101,6 @@
       <a class="row" href="immersive-experience.html">
         <span class="row-no mono">Next / 02</span>
         <span class="row-name">Visual Content Creation</span>
-        <span class="row-meta mono">02 works</span>
         <span class="row-go" aria-hidden="true">→</span>
       </a>
     </nav>
@@ -122,6 +118,7 @@
   <script src="js/media.js" defer></script>
   <script src="js/data.js" defer></script>
   <script src="js/app.js" defer></script>
+  <script src="js/drawings.js" defer></script>
 </body>
 
 </html>

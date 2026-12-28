@@ -62,12 +62,11 @@
     const TILT = { x: 2.0, y: 1.5 };
 
     // ------------------------------------------------------------ config
-    // coarse pointer = phone/tablet: lighter grid + lower pixel ratio,
-    // desktop keeps the full resolution
+    // A lower grid and pixel-ratio ceiling on phones and tablets.
     const IS_MOBILE = window.matchMedia('(pointer: coarse)').matches;
 
     const SIZE   = 100;   // world units of the grid
-    const COUNT  = IS_MOBILE ? 600 : 1200;  // points per side at full quality
+    const COUNT = IS_MOBILE ? 600 : 1200; // upper bound per side
 
     // ------------------------------------------------------------ quality
     // The piece measures its own frame rate and steps down this ladder until
@@ -85,7 +84,7 @@
       { count: 0.42, dpr: 1.0,  hm: 384 },
     ];
     const DPR_CEILING = IS_MOBILE ? 1.5 : 2;
-    const TIER_KEY = 'ii-art-tier';
+    const TIER_KEY = 'ii-art-tier-v2';
     const TONE_URL = 'https://cdn.jsdelivr.net/npm/tone@14.8.49/build/Tone.js';
     const JITTER = 0.95;   // random xz offset, in fractions of grid spacing
     // every click re-rolls jitter in [min, max]; bias < 1 skews toward max
@@ -122,8 +121,6 @@
       antialias: false, alpha: false, depth: false, stencil: false,
       powerPreference: 'high-performance',
     });
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio, DPR_CEILING));
-    renderer.setSize(window.innerWidth, window.innerHeight);
     document.body.appendChild(renderer.domElement);
 
     const scene = new THREE.Scene();
@@ -168,13 +165,10 @@
       uniforms.uFit.value.set(reach * (-c.x * f.x - c.y * f.y - c.z * f.z), reach * f.z);
     }
 
-    let r = Math.random() * 0.05 + 0.04  //0.015,0.065
-    console.log(r)
-
     const uniforms = {
       uTime:        { value: 0 },
       uAmplitude:   { value: Math.random() * 3.0 + 6.0},   // overall height of the ridges
-      uFrequency:   { value: r}, // noise scale
+      uFrequency:   { value: Math.random() * 0.05 + 0.04 }, // noise scale
       uSpeed:       { value: 0.18 },  // animation speed
       uRidge:       { value: 0.05 },   // 0 = soft water swells, 1 = pointy ridges
       uWarp:        { value: Math.random() * 0.595 + 0.05 },   // domain warp -> curly, swirling ridges//0.05,0.6
@@ -223,9 +217,7 @@
 
     // re-roll the generative variables (same formulas as the refresh setup)
     function rollGenerative() {
-      r = Math.random() * 0.05 + 0.04  //0.015,0.065
-      console.log(r)
-      uniforms.uFrequency.value = r;
+      uniforms.uFrequency.value = Math.random() * 0.05 + 0.04;
       uniforms.uAmplitude.value = Math.random() * 3.0 + 6.0;
       uniforms.uWarp.value      = Math.random() * 0.595 + 0.05; //0.05,0.6
       uniforms.uSeaBlend.value  = Math.random();
@@ -402,10 +394,12 @@
         float t = uTime * uSpeed;
 
         // grid cell from the vertex index, jitter + random from a hash of it
-        int ix = gl_VertexID / uCount;
-        int iz = gl_VertexID - ix * uCount;
+        // Neighbouring vertices now read neighbouring texels across a row.
+        // Hash the original index to keep each particle's jitter unchanged.
+        int iz = gl_VertexID / uCount;
+        int ix = gl_VertexID - iz * uCount;
         float spacing = uSize / float(uCount - 1);
-        uint h0 = pcg(uint(gl_VertexID) + uint(uHashSeed));
+        uint h0 = pcg(uint(ix * uCount + iz) + uint(uHashSeed));
         uint h1 = pcg(h0);
         uint h2 = pcg(h1);
         vec2 aJitter = (vec2(u01(h0), u01(h1)) - 0.5) * spacing;
@@ -419,33 +413,39 @@
         float h = height(p, t);
         vec3 pos = vec3(p.x, h * uAmplitude, p.y);
 
-        // approximate the surface normal with finite differences
+        vec4 mvPosition = modelViewMatrix * vec4(pos, 1.0);
+        float scan = 0.0;
+        float hover = 0.0;
+        // The idle field needs neither a second projection nor falloff maths.
+        if (uScanAmp > 0.0 || uMouseAmp > 0.0) {
+          vec4 clip = projectionMatrix * mvPosition;
+          vec2 ndc = clip.xy / clip.w;
+          if (uScanAmp > 0.0) {
+            float d = (mix(ndc.x, ndc.y, uScanAxis) - uScanPos) / uScanWidth;
+            scan = exp(-d * d) * uScanAmp;
+          }
+          if (uMouseAmp > 0.0) {
+            vec2 md = ndc - uMouse;
+            md.x *= uAspect;
+            hover = exp(-dot(md, md) / (uMouseRadius * uMouseRadius)) * uMouseAmp;
+          }
+          float lift = (scan * uScanLift + hover * uMouseLift) * (0.55 + 0.9 * aRand);
+          pos.y += lift;
+          mvPosition.xyz += modelViewMatrix[1].xyz * lift;
+        }
+        gl_Position = projectionMatrix * mvPosition;
+        gl_PointSize = clamp(uPointSize * (200.0 / -mvPosition.z) * (0.7 + 0.6 * aRand), 0.5, uPointMax);
+
+        // Only visible points need the two additional terrain samples and
+        // lighting. Keep a border so large points can overlap the edge.
+        if (max(abs(gl_Position.x), abs(gl_Position.y)) > gl_Position.w * 1.05) {
+          vShade = 0.0;
+          return;
+        }
         float e = 0.35;
         float hx = height(p + vec2(e, 0.0), t);
         float hz = height(p + vec2(0.0, e), t);
         vec3 normal = normalize(vec3((h - hx) * uAmplitude, e, (h - hz) * uAmplitude));
-
-        // project the undisplaced point to find where it sits on screen
-        vec4 baseClip = projectionMatrix * modelViewMatrix * vec4(pos, 1.0);
-        vec2 ndc = baseClip.xy / baseClip.w;
-
-        // --- autonomous scan line (screen-space band) -----------------
-        // vertical line compares x, horizontal line compares y
-        float ndcC = mix(ndc.x, ndc.y, uScanAxis);
-        float band = exp(-pow((ndcC - uScanPos) / uScanWidth, 2.0));
-        float scan = band * uScanAmp;
-        // lift particles on the line, with per-particle variation
-        pos.y += scan * uScanLift * (0.55 + 0.9 * aRand);
-
-        // --- mouse hover: displace a round area -----------------------
-        vec2 md = ndc - uMouse;
-        md.x *= uAspect; // keep the area circular on screen
-        float area = exp(-dot(md, md) / (uMouseRadius * uMouseRadius));
-        float hover = area * uMouseAmp;
-        pos.y += hover * uMouseLift * (0.55 + 0.9 * aRand);
-
-        vec4 mvPosition = modelViewMatrix * vec4(pos, 1.0);
-        gl_Position = projectionMatrix * mvPosition;
 
         // --- monochrome shading ---------------------------------------
         vec3 toLight = uLightPos - pos;
@@ -459,8 +459,7 @@
         float shade = (0.025 + diffuse * pool * 1.6 + crest * pool) * uBrightness;
 
         // exponential fog to pure black
-        float fogDist = length(mvPosition.xyz);
-        float fog = exp(-uFogDensity * fogDist * fogDist * 0.02);
+        float fog = exp(-uFogDensity * dot(mvPosition.xyz, mvPosition.xyz) * 0.02);
         shade *= fog;
 
         // the scan line and hover area glow
@@ -469,9 +468,6 @@
         // a spread-out row has fewer points per area: brighter points keep
         // the same amount of light
         vShade = shade * (0.8 + 0.4 * aRand) * spread;
-
-        gl_PointSize = uPointSize * (200.0 / -mvPosition.z) * (0.7 + 0.6 * aRand);
-        gl_PointSize = clamp(gl_PointSize, 0.5, uPointMax);
       }
     `;
 
@@ -543,9 +539,13 @@
     function applyTier(i) {
       tier = Math.max(0, Math.min(TIERS.length - 1, i));
       const q = TIERS[tier];
-      const count = Math.max(64, Math.round(COUNT * q.count));
-      const grow = COUNT / count;                 // fewer points -> larger points
+      // Keep native density on large screens. On smaller surfaces many
+      // particles otherwise land on the same pixel, especially in the distance.
       const nativeDpr = Math.min(window.devicePixelRatio, DPR_CEILING);
+      const pixels = window.innerWidth * window.innerHeight * nativeDpr * nativeDpr;
+      const density = Math.min(1, Math.max(0.85, Math.sqrt(pixels) / (IS_MOBILE ? 1050 : 1700)));
+      const count = Math.max(64, Math.round(COUNT * density * q.count));
+      const grow = COUNT / count;                 // fewer points -> larger points
       const dpr = Math.min(nativeDpr, q.dpr);
       const dim = (dpr / nativeDpr) ** 2;         // coarser pixels -> dimmer points
       uniforms.uCount.value = count;
@@ -553,9 +553,15 @@
       uniforms.uPointSize.value  = BASE.pointSize * grow;
       uniforms.uPointMax.value   = BASE.pointMax * grow;
       uniforms.uBrightness.value = BASE.brightness * dim;
-      if (heightTarget) heightTarget.setSize(q.hm, q.hm);
-      renderer.setPixelRatio(dpr);
-      renderer.setSize(window.innerWidth, window.innerHeight);
+      if (heightTarget) {
+        const hm = Math.min(q.hm, Math.ceil(count * 0.6 / 32) * 32);
+        heightTarget.setSize(hm, hm);
+      }
+      if (renderer.getPixelRatio() !== dpr) renderer.setPixelRatio(dpr);
+      if (renderer.domElement.width !== Math.floor(window.innerWidth * dpr) ||
+          renderer.domElement.height !== Math.floor(window.innerHeight * dpr)) {
+        renderer.setSize(window.innerWidth, window.innerHeight);
+      }
       try { localStorage.setItem(TIER_KEY, String(tier)); } catch (e) {}
       notifyHost({ type: 'art:quality', tier, tiers: TIERS.length, count, dpr });
     }
@@ -583,33 +589,47 @@
       gpu.query = null;
     }
 
-    // frame-time governor: steps down when the piece cannot hold ~45 fps,
-    // tries one step back up after a long smooth stretch, and stops trying
-    // if that step up did not hold
-    const gov = { ema: 16.7, slow: 0, fast: 0, cooldown: 90, triedUp: false, locked: false, pending: -1 };
+    // Judge sustained frame time in milliseconds. Counting slow frames made
+    // the old warm-up take longest on the devices that needed help most.
+    const gov = { ema: 16.7, slow: 0, fast: 0, cooldown: 350, triedUp: false, locked: false };
     function govern(ms) {
-      if (ms > 250) return;                        // tab switch / stall, not a slow frame
-      gov.ema += (ms - gov.ema) * 0.08;
-      if (gov.cooldown > 0) { gov.cooldown--; return; }
-      const ours   = gpu.ms < 0 || gpu.ms > 7;     // unknown, or the draw really is heavy
-      const cheap  = gpu.ms < 0 || gpu.ms < 4.5;
-      if (gov.ema > 22.5 && ours) {
-        gov.fast = 0;
-        if (++gov.slow > 36 && tier < TIERS.length - 1) {
-          if (gov.triedUp) gov.locked = true;
-          gov.pending = tier + 1;
-        }
-      } else {
-        gov.slow = 0;
-        if (!gov.locked && tier > 0 && gov.ema < 17.4 && cheap) {
-          if (++gov.fast > 540) { gov.triedUp = true; gov.pending = tier - 1; }
-        } else gov.fast = 0;
-      }
-      // never switch mid-flash: the flash restores the values it saved
-      if (gov.pending >= 0 && !flashing) {
-        applyTier(gov.pending);
-        gov.pending = -1; gov.slow = 0; gov.fast = 0; gov.cooldown = 75; gov.ema = 16.7; gpu.ms = -1;
-      }
+      if (ms <= 0 || ms > 250 || document.hidden || flashing) return;
+      // One long task (for example loading the audio library) isn't a trend.
+      ms = Math.min(ms, 60);
+      gov.ema += (ms - gov.ema) * (1 - Math.exp(-ms / 220));
+      if (gov.cooldown > 0) { gov.cooldown -= ms; return; }
+      const busy = gpu.ms < 0 || gpu.ms > 7;
+      const cheap = gpu.ms < 0 || gpu.ms < 4.5;
+      const slow = gov.ema > 19.5 && busy;
+      const fast = !gov.locked && gov.ema < 17.4 && cheap;
+      gov.slow = slow ? gov.slow + ms : 0;
+      gov.fast = fast ? gov.fast + ms : 0;
+      if (gov.slow >= 500 && tier < TIERS.length - 1) {
+        if (gov.triedUp) gov.locked = true;
+        applyTier(tier + (gov.ema > 38 ? 2 : 1));
+      } else if (gov.fast >= 9000 && tier > (HEIGHTMAP ? 0 : 3)) {
+        gov.triedUp = true;
+        applyTier(tier - 1);
+      } else return;
+      gov.slow = gov.fast = 0;
+      gov.cooldown = 500;
+      gov.ema = 16.7;
+      gpu.ms = -1;
+    }
+
+    // Opt-in readout for checking the actual artwork in the host browser.
+    const meter = new URLSearchParams(location.search).has('fps') ? document.createElement('output') : null;
+    if (meter) {
+      meter.style.cssText = 'position:fixed;right:3vw;top:3.7rem;color:#f1efe9;background:#050505;padding:6px 10px;font:11px monospace;pointer-events:none';
+      document.body.appendChild(meter);
+    }
+    let frames = 0, elapsed = 0;
+    function measureFrame(dt) {
+      elapsed += dt;
+      frames++;
+      if (elapsed < 1) return;
+      meter.textContent = Math.round(frames / elapsed) + ' FPS';
+      elapsed = frames = 0;
     }
 
     // the host page (the portfolio) listens for these; harmless standalone
@@ -886,6 +906,15 @@
       mouseNdc.y = -(y / window.innerHeight) * 2 + 1;
       mouseTargetAmp = 1;
 
+      pointerDirty = true;
+    }
+
+    // A high-polling mouse can send multiple events per displayed frame.
+    let pointerDirty = false;
+    function drawPointer() {
+      pointerDirty = false;
+      const x = (mouseNdc.x + 1) * window.innerWidth * 0.5;
+      const y = (1 - mouseNdc.y) * window.innerHeight * 0.5;
       crossV.hidden = crossH.hidden = coordEl.hidden = soundEl.hidden = false;
       crossV.style.transform = `translateX(${x}px)`;
       crossH.style.transform = `translateY(${y}px)`;
@@ -895,6 +924,7 @@
       soundEl.style.transform = `translate(${x + 10}px, ${y - 10}px) translateY(-100%)`;
     }
     function releasePointer() {
+      pointerDirty = false;
       mouseTargetAmp = 0;
       crossV.hidden = crossH.hidden = coordEl.hidden = soundEl.hidden = true;
     }
@@ -963,7 +993,7 @@
     window.__fieldClick = fieldClick;
 
     // ------------------------------------------------------------- animate
-    const clock = new THREE.Clock();
+    let lastFrame = null, now = 0;
 
     // autonomous scan sweeps: full crossings in a random axis/direction
     const sweep = { active: false, from: 0, to: 0, dur: 1, t: 0 };
@@ -972,6 +1002,8 @@
 
     // pause all sound while the tab is in the background
     document.addEventListener('visibilitychange', () => {
+      lastFrame = null;
+      elapsed = frames = 0;
       if (!audioReady) return;
       if (document.hidden) {
         Tone.Transport.pause();
@@ -993,11 +1025,16 @@
 
     applyTier(tier);
 
-    renderer.setAnimationLoop(() => {
-      const rawDt = clock.getDelta();
+    renderer.setAnimationLoop((timestamp) => {
+      if (document.hidden) return;
+      // Use the display timestamp so callback scheduling jitter doesn't
+      // become a change of speed. Resume without jumping across a long pause.
+      const rawDt = lastFrame === null ? 0 : (timestamp - lastFrame) / 1000;
+      lastFrame = timestamp;
+      if (meter) measureFrame(rawDt);
       govern(rawDt * 1000);
-      const dt = Math.min(rawDt, 0.05);
-      const now = clock.elapsedTime;
+      const dt = Math.min(rawDt, 0.1);
+      now += dt;
       uniforms.uTime.value = now;
 
       // start a new sweep?
@@ -1052,13 +1089,15 @@
       }
 
       // live sound-state readout next to the crosshair
-      setText(soundEl, `k: ${soundState.k} b: ${soundState.b} s: ${soundState.s}`);
+      if (pointerDirty) drawPointer();
+      if (mouseTargetAmp) setText(soundEl, `k: ${soundState.k} b: ${soundState.b} s: ${soundState.s}`);
 
       // ease the hover area toward the mouse
       const k = 1 - Math.exp(-dt * 6.0);
       uniforms.uMouse.value.x += (mouseNdc.x - uniforms.uMouse.value.x) * k;
       uniforms.uMouse.value.y += (mouseNdc.y - uniforms.uMouse.value.y) * k;
       uniforms.uMouseAmp.value += (mouseTargetAmp - uniforms.uMouseAmp.value) * k;
+      if (!mouseTargetAmp && uniforms.uMouseAmp.value < 0.001) uniforms.uMouseAmp.value = 0;
 
       // slight camera tilt toward the pointer (rides the same smoothing,
       // scaled by amp so it eases back to neutral when the pointer leaves)
